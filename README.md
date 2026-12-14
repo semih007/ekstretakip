@@ -4,7 +4,7 @@
 
 Bugün yapacağınız bir harcama hangi kartın ekstresine daha geç yansır? Ekstre Takip, kaydettiğiniz kredi kartlarının kesim tarihlerini karşılaştırır ve bir sonraki kesimine en çok gün kalan kartı ana ekranda gösterir. Aynı ekrandaki takvimden yaklaşan ekstre ve son ödeme günlerinizi takip edebilirsiniz.
 
-**Sürüm 1.0.0** · Android 8.0 ve üzeri · Türkçe · Çevrimdışı
+**Sürüm v3.1.1** · Android 8.0 ve üzeri · Türkçe · Çevrimdışı
 
 ## İlk kartınızı ekleyin
 
@@ -29,9 +29,9 @@ Kesim günü bugünse kalan süre sıfırdır. İki kartın kesimine eşit süre
 
 Her kart için üç bağımsız öteleme seçeneği vardır. **Hafta sonu** cumartesi ve pazarı, **resmî tatil** 1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs, 15 Temmuz, 30 Ağustos ve 29 Ekim’i, **yarım gün tatil** ise 28 Ekim’i kapsar. Dinî bayramlar ve idari izin köprüleri kapsam dışıdır.
 
-Uygulama her günü kartın açık seçeneklerine göre kontrol eder. Gün engelliyse ertesi güne geçer ve ilk açık günde durur. Örneğin 29 Ekim 2027 Cuma günkü kesim, resmî tatil ötelemesi açıkken 30 Ekim Cumartesiye taşınır. Hafta sonu ötelemesi de açıksa kesim 1 Kasım Pazartesiye kalır.
+**Ekstre kesimi ve son ödeme birlikte ötelenir.** Uygulama önce kesim tarihine kartta belirlediğiniz ödeme süresini (1–60 takvim günü) ekler. İki tarihten biri açık olan öteleme seçeneklerine takılırsa her ikisini de bir gün ileri alır. İki tarih de uygun olana kadar bu işlemi tekrarlar. Böylece aradaki gün sayısı korunur. Kart önerisi için ötelenmiş kesim tarihi kullanılır.
 
-Son ödeme için hesaplanan kesim tarihine karttaki ödeme süresi (1–60 takvim günü) eklenir. Aynı üç seçenek bu tarihe de uygulanır. Kart önerisini hesaplanan kesim tarihi belirler.
+Örneğin kesim 7 Ocak 2027, ödeme süresi 10 gün olsun. Son ödeme 17 Ocak Pazar gününe denk gelir. Hafta sonu ötelemesi açıksa kesim **8 Ocak Cuma**, son ödeme **18 Ocak Pazartesi** olur. Kapalıysa tarihler 7 ve 17 Ocak olarak kalır.
 
 ## Varsayımlar
 
@@ -88,7 +88,7 @@ Kendi anahtarınızla yerel release APK üretmek için aşağıdaki dört ortam 
 
 ## Kullanılan sürümler
 
-Uygulama 1.0.0 (1), minimum SDK 26, derleme ve hedef SDK 37. Gradle 9.3.1, AGP 9.1.1, Kotlin ve Compose Compiler 2.3.21, Compose BOM 2026.06.00, Activity Compose 1.13.0, JUnit 4.13.2. Java ve Kotlin hedefi 17, CI ortamı Temurin 21.
+Uygulama v3.1.1 (2), minimum SDK 26, derleme ve hedef SDK 37. Gradle 9.3.1, AGP 9.1.1, Kotlin ve Compose Compiler 2.3.21, Compose BOM 2026.06.00, Activity Compose 1.13.0, JUnit 4.13.2. Java ve Kotlin hedefi 17, CI ortamı Temurin 21.
 
 ## Proje yapısı
 

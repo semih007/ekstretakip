@@ -9,8 +9,7 @@ import org.junit.Test
 
 /**
  * Hafta sonuna bitişik resmî tatiller ve yarım gün tatil için öteleme senaryoları.
- * Beklenen değerler README'deki kurallardan bağımsız bir hesaplayıcıyla üretildi
- * (2024–2040, tüm kesim günleri, 8 bayrak kombinasyonu, 1–60 ödeme süresi).
+ * Kesim ve son ödeme birlikte ötelenir, iki tarih arasındaki gün sayısı korunur.
  * Kısaltmalar: wk = hafta sonu, hol = resmî tatil, half = yarım gün.
  */
 class HolidayAdjacencyTest {
@@ -72,7 +71,8 @@ class HolidayAdjacencyTest {
     // ---- 28 Ekim yarım gün + 29 Ekim + hafta sonu ----
     @Test fun halfDayThursdayThenFridayHolidayThenWeekend_2027() {
         assertEquals(d("2027-11-01"), stmt(28, "2027-10", true, true, true))
-        assertEquals(d("2027-10-28"), stmt(28, "2027-10", true, true, false))
+        // Yarım gün kapalı olsa bile 7 Kasım Pazar günkü ödeme kesimi de öteler.
+        assertEquals(d("2027-11-01"), stmt(28, "2027-10", true, true, false))
         assertEquals(d("2027-10-29"), stmt(28, "2027-10", false, false, true))
     }
 
@@ -95,18 +95,24 @@ class HolidayAdjacencyTest {
         assertEquals(d("2029-01-02"), CardSelector.cycleFor(c, YearMonth.parse("2028-12")).statement)
         assertEquals(d("2029-01-01"), stmt(31, "2028-12", true, false, false))
         assertEquals(d("2029-01-02"), CardSelector.nextCycle(c, d("2029-01-01")).statement)
-        assertTrue(CardSelector.markers(listOf(c), YearMonth.parse("2028-12")).statements.isEmpty())
-        assertEquals(setOf(d("2029-01-02"), d("2029-01-31")),
+        // Kasım kesimi, 10 Aralık Pazar günkü ödeme nedeniyle 1 Aralık'a taşınır.
+        assertEquals(setOf(d("2028-12-01")),
+            CardSelector.markers(listOf(c), YearMonth.parse("2028-12")).statements.keys)
+        assertEquals(setOf(d("2029-01-02")),
             CardSelector.markers(listOf(c), YearMonth.parse("2029-01")).statements.keys)
+        assertEquals(Cycle(d("2029-02-02"), d("2029-02-12")), CardSelector.nextCycle(c, d("2029-02-01")))
     }
 
     // ---- Son ödeme tatile/hafta sonuna denk geliyor ----
     @Test fun dueOnSaturdayHoliday_1Mayis2027() {
         val c = card(21, true, true, false, offset = 10)
-        assertEquals(d("2027-05-03"), CardSelector.cycleFor(c, YearMonth.parse("2027-04")).due)
-        assertEquals(d("2027-05-02"), CardSelector.cycleFor(card(21, false, true, false), YearMonth.parse("2027-04")).due)
-        assertEquals(d("2027-05-03"), CardSelector.nextDueDate(c, d("2027-05-01")))
-        assertTrue(d("2027-05-03") in CardSelector.markers(listOf(c), YearMonth.parse("2027-05")).payments.keys)
+        // 3 Mayıs için kesim 23 Nisan'a gelir. Ardından hafta sonu da atlanır.
+        val expected = Cycle(d("2027-04-26"), d("2027-05-06"))
+        assertEquals(expected, CardSelector.cycleFor(c, YearMonth.parse("2027-04")))
+        assertEquals(Cycle(d("2027-04-22"), d("2027-05-02")),
+            CardSelector.cycleFor(card(21, false, true, false), YearMonth.parse("2027-04")))
+        assertEquals(expected.due, CardSelector.nextDueDate(c, d("2027-05-01")))
+        assertTrue(expected.due in CardSelector.markers(listOf(c), YearMonth.parse("2027-05")).payments.keys)
     }
 
     @Test fun dueOnNewYearSaturday_2028() {

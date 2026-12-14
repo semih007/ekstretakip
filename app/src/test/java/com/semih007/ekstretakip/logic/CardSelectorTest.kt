@@ -106,9 +106,49 @@ class CardSelectorTest {
     }
 
     @Test
+    fun sundayPaymentMovesBothDatesAndChangesRecommendation() {
+        val month = YearMonth.of(2027, 1)
+        val original = card("A", 7)
+        val shifted = original.copy(shiftOnWeekend = true)
+        val seventh = month.atDay(7)
+        val expected = Cycle(month.atDay(8), month.atDay(18))
+
+        assertEquals(Cycle(seventh, month.atDay(17)), CardSelector.cycleFor(original, month))
+        assertEquals(expected, CardSelector.cycleFor(shifted, month))
+        assertEquals(expected, CardSelector.nextCycle(shifted, month.atDay(8)))
+        assertEquals(expected.due, CardSelector.nextDueDate(shifted, month.atDay(18)))
+        assertEquals(shifted, CardSelector.pickBest(listOf(card("B", 7), shifted), seventh))
+
+        val markers = CardSelector.markers(listOf(shifted), month)
+        assertEquals(setOf(expected.statement), markers.statements.keys)
+        assertEquals(setOf(expected.due), markers.payments.keys)
+    }
+
+    @Test
+    fun weekendPaymentCanMoveAWeekdayStatementIntoNextMonth() {
+        val a = card("A", 31, offset = 5, adjust = true)
+        val september = YearMonth.of(2026, 9)
+        val expected = Cycle(september.atDay(2), september.atDay(7))
+        assertEquals(expected, CardSelector.cycleFor(a, september.minusMonths(1)))
+        assertEquals(expected, CardSelector.nextCycle(a, september.atDay(1)))
+        assertEquals(expected.due, CardSelector.nextDueDate(a, september.atDay(7)))
+        val markers = CardSelector.markers(listOf(a), september)
+        assertEquals(setOf(expected.statement, september.atDay(30)), markers.statements.keys)
+        assertEquals(setOf(expected.due), markers.payments.keys)
+    }
+
+    @Test
+    fun paymentOnFullHolidayMovesBothDatesWithOnlyHolidayEnabled() {
+        val a = card("A", 13).copy(shiftOnHoliday = true)
+        val april = YearMonth.of(2027, 4)
+        assertEquals(Cycle(april.atDay(14), april.atDay(24)), CardSelector.cycleFor(a, april))
+    }
+
+    @Test
     fun datesMoveForwardAcrossConsecutiveHolidaysAndWeekend() {
         val a = card("A", 29, offset = 5, adjust = true)
-        val statement = LocalDate.parse("2027-11-01")
+        // 1 ve 2 Kasım kesimlerinde beş gün sonraki ödeme hafta sonuna denk gelir.
+        val statement = LocalDate.parse("2027-11-03")
         val due = LocalDate.parse("2027-11-08")
         assertEquals(Cycle(statement, due), CardSelector.cycleFor(a, YearMonth.of(2027, 10)))
         assertEquals(statement, CardSelector.nextCycle(a, statement).statement)
@@ -184,8 +224,8 @@ class CardSelectorTest {
         val month = YearMonth.parse("2026-11")
         fun cycle(weekend: Boolean, holiday: Boolean, halfDay: Boolean) =
             CardSelector.cycleFor(Card("A", "A", 16, 12, weekend, holiday, halfDay), month)
-        assertEquals(LocalDate.parse("2026-11-28"), cycle(false, true, true).due)
-        assertEquals(LocalDate.parse("2026-11-30"), cycle(true, false, false).due)
+        assertEquals(Cycle(month.atDay(16), month.atDay(28)), cycle(false, true, true))
+        assertEquals(Cycle(month.atDay(18), month.atDay(30)), cycle(true, false, false))
     }
 
     @Test
@@ -193,10 +233,9 @@ class CardSelectorTest {
         val month = YearMonth.parse("2026-10")
         fun cycle(weekend: Boolean, holiday: Boolean, halfDay: Boolean) =
             CardSelector.cycleFor(Card("A", "A", 19, 9, weekend, holiday, halfDay), month)
-        assertEquals(LocalDate.parse("2026-10-19"), cycle(true, true, true).statement)
-        assertEquals(LocalDate.parse("2026-10-30"), cycle(true, true, true).due)
-        assertEquals(LocalDate.parse("2026-10-29"), cycle(false, false, true).due)
-        assertEquals(LocalDate.parse("2026-10-28"), cycle(false, false, false).due)
+        assertEquals(Cycle(month.atDay(21), month.atDay(30)), cycle(true, true, true))
+        assertEquals(Cycle(month.atDay(20), month.atDay(29)), cycle(false, false, true))
+        assertEquals(Cycle(month.atDay(19), month.atDay(28)), cycle(false, false, false))
     }
 
     @Test

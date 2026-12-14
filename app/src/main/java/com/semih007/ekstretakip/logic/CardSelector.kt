@@ -16,35 +16,29 @@ object CardSelector {
     private fun clampToMonth(ym: YearMonth, day: Int): LocalDate =
         ym.atDay(minOf(day, ym.lengthOfMonth()))
 
-    // Include earlier non-working dates whose adjusted date can fall in the requested range.
-    private fun earliestOriginalDate(start: LocalDate, card: Card): LocalDate {
-        var date = start
-        while (TurkishHolidays.isBlocked(date.minusDays(1), card.shiftOnWeekend, card.shiftOnHoliday, card.shiftOnHalfDay)) {
-            date = date.minusDays(1)
-        }
-        return date
-    }
+    private fun Card.isBlocked(date: LocalDate): Boolean =
+        TurkishHolidays.isBlocked(date, shiftOnWeekend, shiftOnHoliday, shiftOnHalfDay)
 
-    private fun roll(date: LocalDate, card: Card): LocalDate =
-        TurkishHolidays.firstOpenDayOnOrAfter(date, card.shiftOnWeekend, card.shiftOnHoliday, card.shiftOnHalfDay)
+    private fun Card.isCycleBlocked(statement: LocalDate): Boolean =
+        isBlocked(statement) || isBlocked(statement.plusDays(dueOffsetDays.toLong()))
 
     fun cycleFor(card: Card, ym: YearMonth): Cycle {
-        val statement = roll(clampToMonth(ym, card.statementDay), card)
-        val due = roll(statement.plusDays(card.dueOffsetDays.toLong()), card)
-        return Cycle(statement, due)
+        var statement = clampToMonth(ym, card.statementDay)
+        while (card.isCycleBlocked(statement)) statement = statement.plusDays(1)
+        return Cycle(statement, statement.plusDays(card.dueOffsetDays.toLong()))
     }
 
     fun nextCycle(card: Card, today: LocalDate): Cycle {
-        val month = YearMonth.from(earliestOriginalDate(today, card))
+        // Önceki ayın kesimi, yalnızca ödeme günü engelli olduğu için de bu aya taşınabilir.
+        var earliest = today
+        while (card.isCycleBlocked(earliest.minusDays(1))) earliest = earliest.minusDays(1)
+        val month = YearMonth.from(earliest)
         val cycle = cycleFor(card, month)
         return if (cycle.statement < today) cycleFor(card, month.plusMonths(1)) else cycle
     }
 
-    fun nextDueDate(card: Card, today: LocalDate): LocalDate {
-        val offset = card.dueOffsetDays
-        val firstStatement = earliestOriginalDate(today, card).minusDays(offset.toLong())
-        return nextCycle(card, firstStatement).due
-    }
+    fun nextDueDate(card: Card, today: LocalDate): LocalDate =
+        nextCycle(card, today.minusDays(card.dueOffsetDays.toLong())).due
 
     fun daysUntilStatement(card: Card, today: LocalDate): Long =
         ChronoUnit.DAYS.between(today, nextCycle(card, today).statement)
@@ -57,21 +51,18 @@ object CardSelector {
     fun markers(cards: List<Card>, month: YearMonth): CalendarMarkers {
         val statements = mutableMapOf<LocalDate, MutableList<Card>>()
         val payments = mutableMapOf<LocalDate, MutableList<Card>>()
+        val firstDay = month.atDay(1)
         val lastDay = month.atEndOfMonth()
         for (card in cards) {
-            val firstDay = earliestOriginalDate(month.atDay(1), card)
-            var cycle = nextCycle(card, month.atDay(1))
+            var cycle = nextCycle(card, firstDay)
             while (cycle.statement <= lastDay) {
                 statements.getOrPut(cycle.statement) { mutableListOf() }.add(card)
                 cycle = nextCycle(card, cycle.statement.plusDays(1))
             }
-            val offset = card.dueOffsetDays.toLong()
-            cycle = nextCycle(card, firstDay.minusDays(offset))
-            var due = cycle.due
+            var due = nextDueDate(card, firstDay)
             while (due <= lastDay) {
                 payments.getOrPut(due) { mutableListOf() }.add(card)
-                cycle = nextCycle(card, cycle.statement.plusDays(1))
-                due = cycle.due
+                due = nextDueDate(card, due.plusDays(1))
             }
         }
         return CalendarMarkers(statements, payments)
